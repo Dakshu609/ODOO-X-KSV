@@ -1,11 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, ReactElement } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+    queryClient.clear();
+    router.push("/login");
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 flex text-slate-200">
       {/* Sidebar */}
@@ -57,7 +68,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               </svg>
               <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 border-2 border-slate-900 rounded-full"></span>
             </button>
-            <button className="text-sm font-medium text-slate-300 hover:text-white border border-white/10 px-3 py-1.5 rounded-lg transition-colors">
+            <button 
+              onClick={handleLogout}
+              className="text-sm font-medium text-slate-300 hover:text-white border border-white/10 px-3 py-1.5 rounded-lg transition-colors"
+            >
               Logout
             </button>
           </div>
