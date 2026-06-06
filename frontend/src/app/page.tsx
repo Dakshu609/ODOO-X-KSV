@@ -1,6 +1,19 @@
 import Link from "next/link";
 
-export default function Home() {
+async function getApiStatus() {
+  try {
+    // Note: Use 127.0.0.1 or localhost depending on your Node version.
+    const res = await fetch("http://localhost:5000/api/health", { cache: "no-store" });
+    if (!res.ok) throw new Error("API not ok");
+    const data = await res.json();
+    return { connected: true, message: data.message };
+  } catch (error) {
+    return { connected: false, message: "Backend API offline" };
+  }
+}
+
+export default async function Home() {
+  const apiStatus = await getApiStatus();
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col items-center justify-center relative overflow-hidden">
       {/* Background Gradients */}
@@ -11,6 +24,10 @@ export default function Home() {
         <div className="inline-flex items-center justify-center p-2 mb-6 rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md">
           <span className="px-3 py-1 text-sm font-medium text-indigo-300 bg-indigo-500/10 rounded-xl">
             Enterprise ERP
+          </span>
+          <span className={`ml-3 px-3 py-1 text-sm font-medium rounded-xl flex items-center gap-2 ${apiStatus.connected ? 'text-emerald-300 bg-emerald-500/10' : 'text-rose-300 bg-rose-500/10'}`}>
+            <span className={`w-2 h-2 rounded-full ${apiStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`}></span>
+            {apiStatus.connected ? 'API Connected' : 'API Disconnected'}
           </span>
         </div>
         
