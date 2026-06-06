@@ -3,9 +3,34 @@ import bcrypt from "bcryptjs";
 export const mockUsers = [
   {
     id: "user-1",
-    email: "admin@enterprise.com",
-    passwordHash: bcrypt.hashSync("password", 10), // dynamically hash "password"
+    email: "admin@test.com",
+    passwordHash: bcrypt.hashSync("password123", 10),
     role: "ADMIN",
+    resetPasswordToken: null as string | null,
+    resetPasswordExpires: null as number | null,
+  },
+  {
+    id: "user-2",
+    email: "vendor@test.com",
+    passwordHash: bcrypt.hashSync("password123", 10),
+    role: "VENDOR",
+    vendorProfileId: "VND-101",
+    resetPasswordToken: null as string | null,
+    resetPasswordExpires: null as number | null,
+  },
+  {
+    id: "user-3",
+    email: "officer@test.com",
+    passwordHash: bcrypt.hashSync("password123", 10),
+    role: "OFFICER",
+    resetPasswordToken: null as string | null,
+    resetPasswordExpires: null as number | null,
+  },
+  {
+    id: "user-4",
+    email: "manager@test.com",
+    passwordHash: bcrypt.hashSync("password123", 10),
+    role: "MANAGER",
     resetPasswordToken: null as string | null,
     resetPasswordExpires: null as number | null,
   }
@@ -73,11 +98,82 @@ export const mockPurchaseOrders = [
   }
 ];
 
-export const mockQuotations: any[] = [];
+export const mockQuotations: any[] = [
+  {
+    id: "QUO-001",
+    vendorId: "VND-101",
+    rfqId: "RFQ-001",
+    itemDescription: "MacBook Pro M3",
+    quantity: 5,
+    unitPrice: 2000,
+    currency: "USD",
+    deliveryDays: 14,
+    notes: "Includes 3-year AppleCare",
+    totalValue: 10000,
+    status: "SUBMITTED",
+    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+  },
+  {
+    id: "QUO-002",
+    vendorId: "VND-102",
+    rfqId: "RFQ-001",
+    itemDescription: "MacBook Pro M3",
+    quantity: 5,
+    unitPrice: 1950,
+    currency: "USD",
+    deliveryDays: 21,
+    notes: "Standard warranty only",
+    totalValue: 9750,
+    status: "SUBMITTED",
+    createdAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+  },
+  {
+    id: "QUO-003",
+    vendorId: "VND-103",
+    rfqId: "RFQ-001",
+    itemDescription: "MacBook Pro M3",
+    quantity: 5,
+    unitPrice: 2100,
+    currency: "USD",
+    deliveryDays: 7,
+    notes: "Expedited shipping from local warehouse",
+    totalValue: 10500,
+    status: "SUBMITTED",
+    createdAt: new Date(Date.now() - 43200000).toISOString(),
+  },
+  {
+    id: "QUO-004",
+    vendorId: "VND-101",
+    rfqId: "RFQ-001",
+    itemDescription: "Dell UltraSharp 27 Monitor",
+    quantity: 10,
+    unitPrice: 400,
+    currency: "USD",
+    deliveryDays: 14,
+    notes: "Requires bulk shipping",
+    totalValue: 4000,
+    status: "SUBMITTED",
+    createdAt: new Date(Date.now() - 86400000 * 2).toISOString(),
+  },
+  {
+    id: "QUO-005",
+    vendorId: "VND-102",
+    rfqId: "RFQ-001",
+    itemDescription: "Dell UltraSharp 27 Monitor",
+    quantity: 10,
+    unitPrice: 380,
+    currency: "USD",
+    deliveryDays: 30,
+    notes: "Backordered. Expect delays.",
+    totalValue: 3800,
+    status: "SUBMITTED",
+    createdAt: new Date(Date.now() - 86400000 * 1).toISOString(),
+  }
+];
 
 export const mockRfqs = [
-  { id: "RFQ-001", title: "IT Hardware Refresh Q3", status: "PUBLISHED", deadline: "2026-06-15", createdAt: new Date().toISOString() },
-  { id: "RFQ-002", title: "Office Furniture Resupply", status: "DRAFT", deadline: "2026-06-20", createdAt: new Date().toISOString() },
+  { id: "RFQ-001", title: "IT Hardware Refresh Q3", status: "PUBLISHED", deadline: "2026-06-15", minBudget: 15000, maxBudget: 25000, targetDeliveryDays: 30, createdAt: new Date().toISOString() },
+  { id: "RFQ-002", title: "Office Furniture Resupply", status: "DRAFT", deadline: "2026-06-20", minBudget: 5000, maxBudget: 8000, targetDeliveryDays: 14, createdAt: new Date().toISOString() },
 ];
 
 export const mockVendors = [
@@ -86,16 +182,25 @@ export const mockVendors = [
   { id: "VND-103", vendorName: "Apex Supplies Ltd", category: "Office Supplies", gstNumber: "44CCCCC2222C3Z7", status: "APPROVED", rating: 4.2, createdAt: new Date().toISOString() },
 ];
 
+import { getIo } from "./socket";
+
 // Helper to add activity log globally
 export const logActivity = (action: string, entity: string, entityId: string, userId: string = "admin@enterprise.com") => {
-  mockActivityLogs.push({
+  const newLog = {
     id: Math.random().toString(),
     action,
     entity,
     entityId,
     userId,
     timestamp: new Date().toISOString()
-  });
+  };
+  mockActivityLogs.push(newLog);
+  
+  // Emit real-time event
+  const io = getIo();
+  if (io) {
+    io.emit("NEW_ACTIVITY", newLog);
+  }
   
   // Trigger notification for this activity
   createNotification("New Activity", `${action} ${entity}`, "info");
@@ -123,12 +228,19 @@ export const mockNotifications: any[] = [
 
 // Helper to create notification globally
 export const createNotification = (title: string, message: string, type: string = "info") => {
-  mockNotifications.push({
+  const newNotif = {
     id: `NOTIF-${Date.now()}`,
     title,
     message,
     isRead: false,
     type,
     createdAt: new Date().toISOString()
-  });
+  };
+  mockNotifications.push(newNotif);
+
+  // Emit real-time event
+  const io = getIo();
+  if (io) {
+    io.emit("NEW_NOTIFICATION", newNotif);
+  }
 };

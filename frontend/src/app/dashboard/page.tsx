@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import { useSocket } from "@/hooks/useSocket";
 
 export default function DashboardHome() {
   const queryClient = useQueryClient();
@@ -12,6 +13,16 @@ export default function DashboardHome() {
   // Form states
   const [vendorName, setVendorName] = useState("");
   const [rfqTitle, setRfqTitle] = useState("");
+  const [rfqMinBudget, setRfqMinBudget] = useState("");
+  const [rfqMaxBudget, setRfqMaxBudget] = useState("");
+  const [rfqTargetDeliveryDays, setRfqTargetDeliveryDays] = useState("");
+
+  const [userRole, setUserRole] = useState("UNKNOWN");
+  
+  // Read user role from localStorage on mount
+  useEffect(() => {
+    setUserRole(localStorage.getItem("userRole") || "UNKNOWN");
+  }, []);
 
   // Fetch Activity Logs
   const { data: activityLogs = [], isLoading: isLoadingLogs } = useQuery({
@@ -21,8 +32,25 @@ export default function DashboardHome() {
       if (!res.ok) throw new Error("Failed to fetch");
       return res.json();
     },
-    refetchInterval: 5000, // Poll every 5 seconds for real-time updates
   });
+
+  const socket = useSocket();
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewActivity = (newLog: any) => {
+      queryClient.setQueryData(["activityLogs"], (old: any) => {
+        return [newLog, ...(old || [])];
+      });
+    };
+
+    socket.on("NEW_ACTIVITY", handleNewActivity);
+
+    return () => {
+      socket.off("NEW_ACTIVITY", handleNewActivity);
+    };
+  }, [socket, queryClient]);
 
   // Add Vendor Mutation (Optimistic Update)
   const addVendorMutation = useMutation({
@@ -60,20 +88,23 @@ export default function DashboardHome() {
 
   // Create RFQ Mutation (Optimistic Update)
   const createRfqMutation = useMutation({
-    mutationFn: async (title: string) => {
+    mutationFn: async (newRfq: { title: string, minBudget: string, maxBudget: string, targetDeliveryDays: string }) => {
       // Mock API call since DB is down
       await new Promise(resolve => setTimeout(resolve, 800));
-      return { id: Math.random().toString(), action: "RFQ Created", entity: title, user: "admin@enterprise.com", time: new Date().toISOString(), color: "blue" };
+      return { id: Math.random().toString(), action: "RFQ Created", entity: newRfq.title, user: "admin@enterprise.com", time: new Date().toISOString(), color: "blue" };
     },
     onMutate: async (newRfq) => {
       await queryClient.cancelQueries({ queryKey: ["activityLogs"] });
       const previousLogs = queryClient.getQueryData(["activityLogs"]);
       
-      const newLog = { id: "temp-id-2", action: "RFQ Created", entity: newRfq, user: "You", time: new Date().toISOString(), color: "blue" };
+      const newLog = { id: "temp-id-2", action: "RFQ Created", entity: newRfq.title, user: "You", time: new Date().toISOString(), color: "blue" };
       queryClient.setQueryData(["activityLogs"], (old: any) => [newLog, ...(old || [])]);
       
       setIsRfqModalOpen(false);
       setRfqTitle("");
+      setRfqMinBudget("");
+      setRfqMaxBudget("");
+      setRfqTargetDeliveryDays("");
       
       return { previousLogs };
     },
@@ -97,8 +128,15 @@ export default function DashboardHome() {
 
   const handleCreateRfq = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rfqTitle.trim()) return;
-    createRfqMutation.mutate(rfqTitle);
+    if (!rfqTitle.trim() || !rfqMinBudget || !rfqMaxBudget || !rfqTargetDeliveryDays) {
+      toast.error("Please fill in all required fields.");
+      return;
+    }
+    if (parseFloat(rfqMinBudget) > parseFloat(rfqMaxBudget)) {
+      toast.error("Minimum Budget cannot be greater than Maximum Budget.");
+      return;
+    }
+    createRfqMutation.mutate({ title: rfqTitle, minBudget: rfqMinBudget, maxBudget: rfqMaxBudget, targetDeliveryDays: rfqTargetDeliveryDays });
   };
 
   return (
@@ -111,20 +149,25 @@ export default function DashboardHome() {
           <p className="text-slate-400 mt-1">Monitor real-time activities across all vendor workflows.</p>
         </div>
         <div className="flex gap-3">
-          <button 
-            onClick={() => setIsRfqModalOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl font-medium transition-colors shadow-lg shadow-indigo-500/20 flex items-center gap-2"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
-            Create RFQ
-          </button>
-          <button 
-            onClick={() => setIsVendorModalOpen(true)}
-            className="bg-white/5 hover:bg-white/10 text-white border border-white/10 px-5 py-2.5 rounded-xl font-medium transition-colors flex items-center gap-2"
-          >
-            <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-            Add Vendor
-          </button>
+          {userRole === "OFFICER" && (
+            <button 
+              onClick={() => setIsRfqModalOpen(true)}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl font-medium transition-colors shadow-lg shadow-indigo-500/20 flex items-center gap-2"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
+              Create RFQ
+            </button>
+          )}
+          
+          {userRole === "ADMIN" && (
+            <button 
+              onClick={() => setIsVendorModalOpen(true)}
+              className="bg-white/5 hover:bg-white/10 text-white border border-white/10 px-5 py-2.5 rounded-xl font-medium transition-colors flex items-center gap-2"
+            >
+              <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+              Add Vendor
+            </button>
+          )}
         </div>
       </div>
 
@@ -264,9 +307,41 @@ export default function DashboardHome() {
                   autoFocus
                 />
               </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-400 mb-1">Quotation Price Range ($)</label>
+                <div className="flex gap-2">
+                  <input 
+                    type="number" 
+                    value={rfqMinBudget}
+                    onChange={e => setRfqMinBudget(e.target.value)}
+                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+                    placeholder="Min"
+                  />
+                  <input 
+                    type="number" 
+                    value={rfqMaxBudget}
+                    onChange={e => setRfqMaxBudget(e.target.value)}
+                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+                    placeholder="Max"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-400 mb-1">Target Delivery Timeline (Days)</label>
+                <input 
+                  type="number" 
+                  value={rfqTargetDeliveryDays}
+                  onChange={e => setRfqTargetDeliveryDays(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                  placeholder="e.g. 30"
+                />
+              </div>
+
               <div className="flex gap-3 justify-end mt-6">
                 <button type="button" onClick={() => setIsRfqModalOpen(false)} className="px-4 py-2 text-slate-400 hover:text-white transition-colors">Cancel</button>
-                <button type="submit" disabled={!rfqTitle.trim()} className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white px-6 py-2 rounded-xl transition-colors">Create RFQ</button>
+                <button type="submit" disabled={!rfqTitle.trim() || createRfqMutation.isPending} className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white px-6 py-2 rounded-xl transition-colors">Create RFQ</button>
               </div>
             </form>
           </div>

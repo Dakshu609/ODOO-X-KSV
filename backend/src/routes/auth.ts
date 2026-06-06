@@ -20,6 +20,10 @@ nodemailer.createTestAccount().then((account) => {
   });
 });
 
+import jwt from "jsonwebtoken";
+
+const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-for-development";
+
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
@@ -30,13 +34,17 @@ router.post("/login", async (req, res) => {
     const user = mockUsers.find(u => u.email === email);
     
     if (user && bcrypt.compareSync(password, user.passwordHash)) {
-      // Mock JWT token
-      const token = "mock-jwt-token-for-development";
+      // Create real JWT token
+      const tokenPayload: any = { id: user.id, email: user.email, role: user.role };
+      if ((user as any).vendorProfileId) {
+        tokenPayload.vendorProfileId = (user as any).vendorProfileId;
+      }
+      const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: "1d" });
       
       return res.status(200).json({
         message: "Login successful",
         token,
-        user: { id: user.id, email: user.email, role: user.role }
+        user: tokenPayload
       });
     }
 

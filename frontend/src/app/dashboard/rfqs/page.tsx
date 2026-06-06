@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
+import Link from "next/link";
 
 export default function RFQsPage() {
   const queryClient = useQueryClient();
@@ -10,6 +11,9 @@ export default function RFQsPage() {
   // Form State
   const [title, setTitle] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [minBudget, setMinBudget] = useState("");
+  const [maxBudget, setMaxBudget] = useState("");
+  const [targetDeliveryDays, setTargetDeliveryDays] = useState("");
 
   // 1. Fetch Logic: Data Revalidation automatically tracked by React Query
   const { data: rfqs = [], isLoading, isError, error } = useQuery({
@@ -31,7 +35,7 @@ export default function RFQsPage() {
 
   // 2. Mutation Logic: Create RFQ and invalidate cache to trigger re-render
   const createRfqMutation = useMutation({
-    mutationFn: async (newRfq: { title: string, deadline: string }) => {
+    mutationFn: async (newRfq: { title: string, deadline: string, minBudget: string, maxBudget: string, targetDeliveryDays: string }) => {
       const res = await fetch("http://localhost:5000/api/rfqs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -50,6 +54,9 @@ export default function RFQsPage() {
         title: newRfq.title,
         status: "DRAFT",
         deadline: newRfq.deadline,
+        minBudget: parseFloat(newRfq.minBudget) || 0,
+        maxBudget: parseFloat(newRfq.maxBudget) || 0,
+        targetDeliveryDays: parseInt(newRfq.targetDeliveryDays) || 0,
         createdAt: new Date().toISOString()
       };
       
@@ -58,6 +65,9 @@ export default function RFQsPage() {
       // Clear form immediately
       setTitle("");
       setDeadline("");
+      setMinBudget("");
+      setMaxBudget("");
+      setTargetDeliveryDays("");
       
       return { previousRfqs };
     },
@@ -78,11 +88,15 @@ export default function RFQsPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !deadline) {
+    if (!title.trim() || !deadline || !minBudget || !maxBudget || !targetDeliveryDays) {
       toast.error("Please fill in all required fields.");
       return;
     }
-    createRfqMutation.mutate({ title, deadline });
+    if (parseFloat(minBudget) > parseFloat(maxBudget)) {
+      toast.error("Minimum Budget cannot be greater than Maximum Budget.");
+      return;
+    }
+    createRfqMutation.mutate({ title, deadline, minBudget, maxBudget, targetDeliveryDays });
   };
 
   return (
@@ -122,7 +136,7 @@ export default function RFQsPage() {
               </div>
             ) : (
               rfqs.map((rfq: any) => (
-                <div key={rfq.id} className="p-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors cursor-pointer group">
+                <Link href={`/dashboard/rfqs/${rfq.id}`} key={rfq.id} className="block p-3 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 transition-colors cursor-pointer group">
                   <div className="flex justify-between items-start mb-1">
                     <h3 className="font-medium text-slate-200 text-sm group-hover:text-indigo-300 transition-colors">{rfq.title}</h3>
                   </div>
@@ -135,7 +149,7 @@ export default function RFQsPage() {
                       {rfq.status}
                     </span>
                   </div>
-                </div>
+                </Link>
               ))
             )}
           </div>
@@ -166,6 +180,41 @@ export default function RFQsPage() {
                   value={deadline}
                   onChange={e => setDeadline(e.target.value)}
                   className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all [color-scheme:dark]"
+                  disabled={createRfqMutation.isPending}
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-slate-400 mb-2">Quotation Price Range ($)</label>
+                <div className="flex items-center gap-4">
+                  <input 
+                    type="number" 
+                    value={minBudget}
+                    onChange={e => setMinBudget(e.target.value)}
+                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-600"
+                    placeholder="Min Budget"
+                    disabled={createRfqMutation.isPending}
+                  />
+                  <span className="text-slate-500 font-medium">to</span>
+                  <input 
+                    type="number" 
+                    value={maxBudget}
+                    onChange={e => setMaxBudget(e.target.value)}
+                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-600"
+                    placeholder="Max Budget"
+                    disabled={createRfqMutation.isPending}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-400 mb-2">Target Delivery Timeline (Days)</label>
+                <input 
+                  type="number" 
+                  value={targetDeliveryDays}
+                  onChange={e => setTargetDeliveryDays(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-600"
+                  placeholder="e.g. 30"
                   disabled={createRfqMutation.isPending}
                 />
               </div>

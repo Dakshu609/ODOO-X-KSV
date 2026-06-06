@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, ReactElement, useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSocket } from "@/hooks/useSocket";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -11,7 +12,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [userRole, setUserRole] = useState("UNKNOWN");
+  const [userEmail, setUserEmail] = useState("Loading...");
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Load RBAC info from localStorage
+  useEffect(() => {
+    const role = localStorage.getItem("userRole") || "UNKNOWN";
+    const email = localStorage.getItem("userEmail") || "user@enterprise.com";
+    setUserRole(role);
+    setUserEmail(email);
+  }, []);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -31,8 +42,25 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       if (!res.ok) throw new Error("Failed to fetch");
       return res.json();
     },
-    refetchInterval: 5000, // Poll every 5 seconds
   });
+
+  const socket = useSocket();
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewNotification = (newNotif: any) => {
+      queryClient.setQueryData(["notifications"], (old: any) => {
+        return [newNotif, ...(old || [])];
+      });
+    };
+
+    socket.on("NEW_NOTIFICATION", handleNewNotification);
+
+    return () => {
+      socket.off("NEW_NOTIFICATION", handleNewNotification);
+    };
+  }, [socket, queryClient]);
 
   const markAsReadMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -49,6 +77,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const handleLogout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem("userRole");
+    localStorage.removeItem("userEmail");
     document.cookie = "token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
     queryClient.clear();
     router.push("/login");
@@ -66,22 +96,40 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
         <nav className="flex-1 py-6 px-4 space-y-2 overflow-y-auto custom-scrollbar">
           <NavItem href="/dashboard" label="Dashboard" icon="home" active={pathname === "/dashboard"} />
-          <NavItem href="/dashboard/vendors" label="Vendor Management" icon="users" active={pathname.startsWith("/dashboard/vendors")} />
-          <NavItem href="/dashboard/rfqs" label="RFQ Creation" icon="document-text" active={pathname.startsWith("/dashboard/rfqs")} />
-          <NavItem href="/dashboard/quotations" label="Quotations" icon="cash" active={pathname.startsWith("/dashboard/quotations")} />
-          <NavItem href="/dashboard/approvals" label="Approvals" icon="check-circle" active={pathname.startsWith("/dashboard/approvals")} />
-          <NavItem href="/dashboard/orders" label="Purchase Orders" icon="shopping-cart" active={pathname.startsWith("/dashboard/orders")} />
-          <NavItem href="/dashboard/reports" label="Analytics" icon="chart-bar" active={pathname.startsWith("/dashboard/reports")} />
+          
+          {userRole === "ADMIN" && (
+            <NavItem href="/dashboard/vendors" label="Vendor Management" icon="users" active={pathname.startsWith("/dashboard/vendors")} />
+          )}
+          
+          {userRole === "OFFICER" && (
+            <NavItem href="/dashboard/rfqs" label="RFQ Creation" icon="document-text" active={pathname.startsWith("/dashboard/rfqs")} />
+          )}
+          
+          {(userRole === "VENDOR" || userRole === "OFFICER") && (
+            <NavItem href="/dashboard/quotations" label="Quotations" icon="cash" active={pathname.startsWith("/dashboard/quotations")} />
+          )}
+          
+          {userRole === "MANAGER" && (
+            <NavItem href="/dashboard/approvals" label="Approvals" icon="check-circle" active={pathname.startsWith("/dashboard/approvals")} />
+          )}
+          
+          {(userRole === "VENDOR" || userRole === "OFFICER") && (
+            <NavItem href="/dashboard/orders" label="Purchase Orders" icon="shopping-cart" active={pathname.startsWith("/dashboard/orders")} />
+          )}
+          
+          {userRole === "ADMIN" && (
+            <NavItem href="/dashboard/reports" label="Analytics" icon="chart-bar" active={pathname.startsWith("/dashboard/reports")} />
+          )}
         </nav>
 
         <div className="p-4 border-t border-white/10">
           <div className="flex items-center gap-3 px-2">
-            <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-sm font-medium">
-              AD
+            <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-sm font-medium uppercase">
+              {userEmail.substring(0, 2)}
             </div>
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-white">Admin User</span>
-              <span className="text-xs text-slate-400">admin@enterprise.com</span>
+              <span className="text-sm font-medium text-white">{userRole} User</span>
+              <span className="text-xs text-slate-400 truncate w-32">{userEmail}</span>
             </div>
           </div>
         </div>
@@ -93,7 +141,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <header className="h-16 bg-slate-900/50 backdrop-blur-xl border-b border-white/10 flex items-center justify-between px-8 sticky top-0 z-20">
           <div className="flex items-center text-sm text-slate-400">
             <span className="bg-indigo-500/10 text-indigo-400 px-2 py-1 rounded-md text-xs font-semibold uppercase tracking-wider mr-3">
-              Admin Role
+              {userRole} Role
             </span>
             Overview
           </div>
