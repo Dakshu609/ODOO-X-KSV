@@ -1,12 +1,7 @@
 import { Router } from "express";
+import { mockRfqs, logActivity } from "../mockDb";
 
 const router = Router();
-
-// In-memory array to simulate database while Docker is down
-let mockRfqs = [
-  { id: "RFQ-001", title: "IT Hardware Refresh Q3", status: "PUBLISHED", deadline: "2026-06-15", createdAt: new Date().toISOString() },
-  { id: "RFQ-002", title: "Office Furniture Resupply", status: "DRAFT", deadline: "2026-06-20", createdAt: new Date().toISOString() },
-];
 
 router.get("/", async (req, res) => {
   // Simulate network delay
@@ -22,7 +17,7 @@ router.get("/", async (req, res) => {
 });
 
 router.post("/", async (req, res) => {
-  const { title, deadline } = req.body;
+  const { title, deadline, minBudget, maxBudget, targetDeliveryDays } = req.body;
   
   await new Promise(resolve => setTimeout(resolve, 800));
 
@@ -32,14 +27,42 @@ router.post("/", async (req, res) => {
       title,
       status: "DRAFT",
       deadline: deadline || new Date().toISOString(),
+      minBudget: minBudget ? parseFloat(minBudget) : 0,
+      maxBudget: maxBudget ? parseFloat(maxBudget) : 0,
+      targetDeliveryDays: targetDeliveryDays ? parseInt(targetDeliveryDays, 10) : 0,
       createdAt: new Date().toISOString()
     };
     
     mockRfqs.push(newRfq);
+    
+    logActivity(`Created RFQ: ${title}`, "RFQ", newRfq.id);
+    
     res.status(201).json(newRfq);
   } catch (error) {
     res.status(500).json({ message: "Failed to create RFQ" });
   }
+});
+
+router.get("/:id", async (req, res) => {
+  const { id } = req.params;
+  await new Promise(resolve => setTimeout(resolve, 400));
+  const rfq = mockRfqs.find(r => r.id === id);
+  if (!rfq) {
+    return res.status(404).json({ message: "RFQ not found" });
+  }
+  return res.status(200).json(rfq);
+});
+
+import { mockQuotations } from "../mockDb";
+
+router.get("/:id/quotations", async (req, res) => {
+  const { id } = req.params;
+  await new Promise(resolve => setTimeout(resolve, 500));
+  
+  // Filter quotations by rfqId
+  const rfqQuotations = mockQuotations.filter(q => q.rfqId === id);
+  
+  return res.status(200).json(rfqQuotations);
 });
 
 export default router;

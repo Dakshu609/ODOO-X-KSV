@@ -8,6 +8,9 @@ import rfqRoutes from './routes/rfqs';
 import vendorRoutes from './routes/vendors';
 import quotationRoutes from './routes/quotations';
 import approvalRoutes from './routes/approvals';
+import purchaseOrderRoutes from './routes/purchaseOrders';
+import analyticsRoutes from './routes/analytics';
+import notificationRoutes from './routes/notifications';
 
 dotenv.config();
 
@@ -28,6 +31,9 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'VendorBridge API is running' });
 });
 
+import { createServer } from "http";
+import { initSocket } from "./socket";
+
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/activity-logs', activityLogRoutes);
@@ -35,7 +41,13 @@ app.use('/api/rfqs', rfqRoutes);
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/quotations', quotationRoutes);
 app.use('/api/approvals', approvalRoutes);
+app.use('/api/purchase-orders', purchaseOrderRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/notifications', notificationRoutes);
 
-app.listen(PORT, () => {
+const server = createServer(app);
+initSocket(server);
+
+server.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });

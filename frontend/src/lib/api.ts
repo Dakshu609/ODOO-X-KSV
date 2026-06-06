@@ -8,6 +8,21 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// Request interceptor to attach JWT token
+api.interceptors.request.use(
+  (config) => {
+    // Only access document if we are in the browser
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(new RegExp('(^| )token=([^;]+)'));
+      if (match) {
+        config.headers.Authorization = `Bearer ${match[2]}`;
+      }
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
 // Response interceptor to forward errors to unified handler
 api.interceptors.response.use(
   (response) => response,

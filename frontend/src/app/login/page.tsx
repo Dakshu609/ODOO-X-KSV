@@ -11,8 +11,7 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const performLogin = async (loginEmail: string, loginPassword: string) => {
     setIsLoading(true);
     setError("");
 
@@ -20,7 +19,7 @@ export default function LoginPage() {
       const response = await fetch("http://localhost:5000/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
 
       if (!response.ok) {
@@ -30,10 +29,14 @@ export default function LoginPage() {
 
       const data = await response.json();
       
-      // Set the token in a cookie so the Next.js middleware allows access
       document.cookie = `token=${data.token}; path=/; max-age=86400; SameSite=Strict`;
+      
+      // Store user info for RBAC checks in the frontend
+      if (data.user) {
+        localStorage.setItem("userRole", data.user.role);
+        localStorage.setItem("userEmail", data.user.email);
+      }
 
-      // Redirect to dashboard
       router.push("/dashboard");
     } catch (err: any) {
       setError(err.message);
@@ -41,9 +44,20 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    performLogin(email, password);
+  };
+
+  const handleQuickLogin = (testEmail: string) => {
+    setEmail(testEmail);
+    setPassword("password123");
+    performLogin(testEmail, "password123");
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background Elements */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-3xl h-[400px] bg-indigo-500/20 blur-[120px] rounded-full pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
@@ -81,7 +95,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="appearance-none block w-full px-4 py-3 border border-white/10 rounded-xl bg-black/40 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                  placeholder="admin@enterprise.com"
+                  placeholder="admin@test.com"
                   disabled={isLoading}
                 />
               </div>
@@ -121,9 +135,9 @@ export default function LoginPage() {
               </div>
 
               <div className="text-sm">
-                <a href="#" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
+                <Link href="/forgot-password" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
                   Forgot your password?
-                </a>
+                </Link>
               </div>
             </div>
 
@@ -148,17 +162,49 @@ export default function LoginPage() {
             </div>
           </form>
 
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/10" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-slate-900/50 text-slate-400 backdrop-blur-sm rounded-lg">
-                  Protected by Enterprise SSO
-                </span>
+          {process.env.NODE_ENV === 'development' && (
+            <div className="mt-8 border-t border-white/10 pt-6">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider text-center mb-4">
+                Test Accounts (Dev Only)
+              </p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <button 
+                  onClick={() => handleQuickLogin('admin@test.com')}
+                  disabled={isLoading}
+                  className="py-2 px-3 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 rounded-lg text-xs font-medium transition-colors"
+                >
+                  Admin
+                </button>
+                <button 
+                  onClick={() => handleQuickLogin('manager@test.com')}
+                  disabled={isLoading}
+                  className="py-2 px-3 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 rounded-lg text-xs font-medium transition-colors"
+                >
+                  Manager
+                </button>
+                <button 
+                  onClick={() => handleQuickLogin('officer@test.com')}
+                  disabled={isLoading}
+                  className="py-2 px-3 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20 rounded-lg text-xs font-medium transition-colors"
+                >
+                  Officer
+                </button>
+                <button 
+                  onClick={() => handleQuickLogin('vendor@test.com')}
+                  disabled={isLoading}
+                  className="py-2 px-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-medium transition-colors"
+                >
+                  Vendor
+                </button>
               </div>
             </div>
+          )}
+
+          <div className="mt-6 text-center text-sm text-slate-400">
+            Don't have an account?{" "}
+            <Link href="/register" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
+              Sign up
+            </Link>
           </div>
         </div>
       </div>

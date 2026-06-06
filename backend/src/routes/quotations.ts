@@ -1,21 +1,7 @@
 import { Router, Request, Response } from "express";
+import { mockQuotations, logActivity, createApproval, mockVendors } from "../mockDb";
 
 const router = Router();
-
-// In-memory store while DB/Prisma is offline
-let mockQuotations: Array<{
-  id: string;
-  vendorId: string;
-  itemDescription: string;
-  quantity: number;
-  unitPrice: number;
-  currency: string;
-  deliveryDays: number;
-  notes: string;
-  totalValue: number;
-  status: string;
-  createdAt: string;
-}> = [];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/quotations
@@ -92,6 +78,14 @@ router.post("/", async (req: Request, res: Response) => {
     mockQuotations.push(newQuotation);
 
     console.log(`[quotations] Created ${newQuotation.id} for vendor ${vendorId}`);
+    
+    // Find vendor name for logging
+    const vendor = mockVendors.find(v => v.id === vendorId);
+    const vendorName = vendor ? vendor.vendorName : vendorId;
+    
+    logActivity(`Submitted Quotation for ${itemDescription}`, "Quotation", newQuotation.id);
+    createApproval("Quotation", newQuotation.id, `${quantity}x ${itemDescription} from ${vendorName}`);
+
     return res.status(201).json(newQuotation);
   } catch (err) {
     console.error("[quotations] POST error:", err);
