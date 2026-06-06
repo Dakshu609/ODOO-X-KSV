@@ -121,9 +121,9 @@ export default function LoginPage() {
               </div>
 
               <div className="text-sm">
-                <a href="#" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
+                <Link href="/forgot-password" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
                   Forgot your password?
-                </a>
+                </Link>
               </div>
             </div>
 
@@ -158,6 +158,13 @@ export default function LoginPage() {
                   Protected by Enterprise SSO
                 </span>
               </div>
+            </div>
+            
+            <div className="mt-6 text-center text-sm text-slate-400">
+              Don't have an account?{" "}
+              <Link href="/register" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
+                Sign up
+              </Link>
             </div>
           </div>
         </div>

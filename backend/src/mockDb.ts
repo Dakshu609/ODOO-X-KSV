@@ -1,3 +1,16 @@
+import bcrypt from "bcryptjs";
+
+export const mockUsers = [
+  {
+    id: "user-1",
+    email: "admin@enterprise.com",
+    passwordHash: bcrypt.hashSync("password", 10), // dynamically hash "password"
+    role: "ADMIN",
+    resetPasswordToken: null as string | null,
+    resetPasswordExpires: null as number | null,
+  }
+];
+
 export const mockActivityLogs: any[] = [];
 
 export const mockApprovals = [
@@ -83,6 +96,9 @@ export const logActivity = (action: string, entity: string, entityId: string, us
     userId,
     timestamp: new Date().toISOString()
   });
+  
+  // Trigger notification for this activity
+  createNotification("New Activity", `${action} ${entity}`, "info");
 };
 
 // Helper to create approval request globally
@@ -94,6 +110,25 @@ export const createApproval = (type: string, referenceId: string, title: string,
     title,
     submittedBy,
     status: "PENDING",
+    createdAt: new Date().toISOString()
+  });
+
+  // Trigger notification for new approval
+  createNotification("Approval Required", `New pending approval for ${title} (${type})`, "warning");
+};
+
+export const mockNotifications: any[] = [
+  { id: "NOTIF-1", title: "Welcome to VendorBridge", message: "Your dashboard is ready.", isRead: false, type: "system", createdAt: new Date(Date.now() - 3600000).toISOString() }
+];
+
+// Helper to create notification globally
+export const createNotification = (title: string, message: string, type: string = "info") => {
+  mockNotifications.push({
+    id: `NOTIF-${Date.now()}`,
+    title,
+    message,
+    isRead: false,
+    type,
     createdAt: new Date().toISOString()
   });
 };

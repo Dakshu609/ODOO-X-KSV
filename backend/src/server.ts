@@ -10,6 +10,7 @@ import quotationRoutes from './routes/quotations';
 import approvalRoutes from './routes/approvals';
 import purchaseOrderRoutes from './routes/purchaseOrders';
 import analyticsRoutes from './routes/analytics';
+import notificationRoutes from './routes/notifications';
 
 dotenv.config();
 
@@ -39,6 +40,7 @@ app.use('/api/quotations', quotationRoutes);
 app.use('/api/approvals', approvalRoutes);
 app.use('/api/purchase-orders', purchaseOrderRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);

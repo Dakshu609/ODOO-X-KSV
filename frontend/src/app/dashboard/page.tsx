@@ -20,7 +20,8 @@ export default function DashboardHome() {
       const res = await fetch("http://localhost:5000/api/activity-logs");
       if (!res.ok) throw new Error("Failed to fetch");
       return res.json();
-    }
+    },
+    refetchInterval: 5000, // Poll every 5 seconds for real-time updates
   });
 
   // Add Vendor Mutation (Optimistic Update)
