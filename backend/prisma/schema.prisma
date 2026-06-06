@@ -1,0 +1,148 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  PROCUREMENT_OFFICER
+  VENDOR
+  APPROVER
+}
+
+enum RFQStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  AWARDED
+}
+
+enum QuotationStatus {
+  SUBMITTED
+  REJECTED
+  ACCEPTED
+}
+
+enum POStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SENT
+  FULFILLED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+model Tenant {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  vendors   Vendor[]
+  rfqs      RFQ[]
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String
+  role          Role
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  vendor        Vendor?
+  activityLogs  ActivityLog[]
+  rfqs          RFQ[]
+}
+
+model Vendor {
+  id             String      @id @default(uuid())
+  companyName    String
+  contactDetails Json?
+  tenantId       String
+  tenant         Tenant      @relation(fields: [tenantId], references: [id])
+  userId         String      @unique
+  user           User        @relation(fields: [userId], references: [id])
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  quotations     Quotation[]
+}
+
+model RFQ {
+  id          String      @id @default(uuid())
+  title       String
+  description String
+  status      RFQStatus   @default(DRAFT)
+  tenantId    String
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  createdById String
+  createdBy   User        @relation(fields: [createdById], references: [id])
+  deadline    DateTime
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  quotations  Quotation[]
+}
+
+model Quotation {
+  id          String          @id @default(uuid())
+  vendorId    String
+  vendor      Vendor          @relation(fields: [vendorId], references: [id])
+  rfqId       String
+  rfq         RFQ             @relation(fields: [rfqId], references: [id])
+  pricing     Float
+  details     Json?
+  status      QuotationStatus @default(SUBMITTED)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  po          PurchaseOrder?
+}
+
+model PurchaseOrder {
+  id          String      @id @default(uuid())
+  quotationId String      @unique
+  quotation   Quotation   @relation(fields: [quotationId], references: [id])
+  status      POStatus    @default(DRAFT)
+  totalAmount Float
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  invoice     Invoice?
+}
+
+model Invoice {
+  id          String        @id @default(uuid())
+  poId        String        @unique
+  po          PurchaseOrder @relation(fields: [poId], references: [id])
+  amount      Float
+  status      InvoiceStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  action    String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  entity    String
+  entityId  String
+  timestamp DateTime @default(now())
+}
