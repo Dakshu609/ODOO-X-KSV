@@ -8,6 +8,7 @@ import rfqRoutes from './routes/rfqs';
 import vendorRoutes from './routes/vendors';
 import quotationRoutes from './routes/quotations';
 import approvalRoutes from './routes/approvals';
+import purchaseOrderRoutes from './routes/purchaseOrders';
 
 dotenv.config();
 
@@ -35,6 +36,7 @@ app.use('/api/rfqs', rfqRoutes);
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/quotations', quotationRoutes);
 app.use('/api/approvals', approvalRoutes);
+app.use('/api/purchase-orders', purchaseOrderRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
