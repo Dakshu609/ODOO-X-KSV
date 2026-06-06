@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: vendorbridge-api
+    env: node
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: PORT
+        value: 5000
+      - key: NODE_ENV
+        value: production
+      - key: FRONTEND_URL
+        value: https://your-vercel-domain.vercel.app # Replace with your actual Vercel domain
+      - key: JWT_SECRET
+        generateValue: true
+      # Include DATABASE_URL here if you deploy a Postgres DB on Render,
+      # but for mock data, the prisma generate step still needs a dummy URL:
+      - key: DATABASE_URL
+        value: postgresql://dummy:dummy@localhost:5432/dummy

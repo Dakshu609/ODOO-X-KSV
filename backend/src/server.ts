@@ -7,13 +7,19 @@ import activityLogRoutes from './routes/activityLogs';
 import rfqRoutes from './routes/rfqs';
 import vendorRoutes from './routes/vendors';
 import quotationRoutes from './routes/quotations';
+import approvalRoutes from './routes/approvals';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors({ origin: 'http://localhost:3000', credentials: true }));
+const corsOptions = {
+  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  credentials: true
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -28,6 +34,7 @@ app.use('/api/activity-logs', activityLogRoutes);
 app.use('/api/rfqs', rfqRoutes);
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/quotations', quotationRoutes);
+app.use('/api/approvals', approvalRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
