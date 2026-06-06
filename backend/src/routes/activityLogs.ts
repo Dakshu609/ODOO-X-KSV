@@ -1,9 +1,7 @@
 import { Router } from "express";
+import { mockActivityLogs, logActivity } from "../mockDb";
 
 const router = Router();
-
-// Mock array since DB is down
-let mockActivityLogs: any[] = [];
 
 // GET /api/activity-logs
 // Fetch latest activity logs
@@ -33,17 +31,9 @@ router.post("/", async (req, res) => {
   const { action, entity, entityId, userId } = req.body;
 
   try {
-    const log = {
-      id: Math.random().toString(),
-      action,
-      entity,
-      entityId,
-      userId: userId || "admin@enterprise.com",
-      timestamp: new Date().toISOString()
-    };
-    mockActivityLogs.push(log);
-    
-    res.status(201).json(log);
+    logActivity(action, entity, entityId, userId);
+    // return the newly created log (it's the last one)
+    res.status(201).json(mockActivityLogs[mockActivityLogs.length - 1]);
   } catch (error) {
     console.error("Error creating activity log:", error);
     res.status(500).json({ message: "Failed to create activity log." });

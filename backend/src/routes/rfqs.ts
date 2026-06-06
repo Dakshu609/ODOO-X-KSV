@@ -1,12 +1,7 @@
 import { Router } from "express";
+import { mockRfqs, logActivity } from "../mockDb";
 
 const router = Router();
-
-// In-memory array to simulate database while Docker is down
-let mockRfqs = [
-  { id: "RFQ-001", title: "IT Hardware Refresh Q3", status: "PUBLISHED", deadline: "2026-06-15", createdAt: new Date().toISOString() },
-  { id: "RFQ-002", title: "Office Furniture Resupply", status: "DRAFT", deadline: "2026-06-20", createdAt: new Date().toISOString() },
-];
 
 router.get("/", async (req, res) => {
   // Simulate network delay
@@ -36,6 +31,9 @@ router.post("/", async (req, res) => {
     };
     
     mockRfqs.push(newRfq);
+    
+    logActivity(`Created RFQ: ${title}`, "RFQ", newRfq.id);
+    
     res.status(201).json(newRfq);
   } catch (error) {
     res.status(500).json({ message: "Failed to create RFQ" });

@@ -1,37 +1,7 @@
 import { Router, Request, Response } from "express";
+import { mockPurchaseOrders, logActivity, createApproval } from "../mockDb";
 
 const router = Router();
-
-// In-memory array to simulate database
-let mockPurchaseOrders = [
-  { 
-    id: "PO-001", 
-    vendorName: "TechCorp Electronics", 
-    description: "MacBook Pro M3 x5", 
-    totalAmount: 12500, 
-    status: "FULFILLED", 
-    expectedDelivery: "2026-06-10", 
-    createdAt: new Date(Date.now() - 86400000 * 5).toISOString() 
-  },
-  { 
-    id: "PO-002", 
-    vendorName: "Office Depot", 
-    description: "Ergonomic Chairs x20", 
-    totalAmount: 4000, 
-    status: "APPROVED", 
-    expectedDelivery: "2026-06-12", 
-    createdAt: new Date(Date.now() - 86400000 * 2).toISOString() 
-  },
-  { 
-    id: "PO-003", 
-    vendorName: "ServerRack Inc", 
-    description: "Cloud Storage Backup Servers", 
-    totalAmount: 15000, 
-    status: "PENDING_APPROVAL", 
-    expectedDelivery: "2026-06-20", 
-    createdAt: new Date().toISOString() 
-  }
-];
 
 // GET /api/purchase-orders
 router.get("/", async (req: Request, res: Response) => {
@@ -68,6 +38,9 @@ router.post("/", async (req: Request, res: Response) => {
     };
     
     mockPurchaseOrders.push(newPO);
+    
+    logActivity(`Created Purchase Order for ${vendorName}`, "Purchase Order", newPO.id);
+    
     res.status(201).json(newPO);
   } catch (error) {
     res.status(500).json({ message: "Failed to create purchase order" });
@@ -92,7 +65,15 @@ router.patch("/:id/status", async (req: Request, res: Response) => {
     }
 
     mockPurchaseOrders[poIndex].status = status;
-    res.status(200).json(mockPurchaseOrders[poIndex]);
+    const po = mockPurchaseOrders[poIndex];
+    
+    logActivity(`Purchase Order status changed to ${status}`, "Purchase Order", po.id);
+    
+    if (status === "PENDING_APPROVAL") {
+      createApproval("Purchase Order", po.id, `PO for ${po.vendorName} - ${po.description}`);
+    }
+
+    res.status(200).json(po);
   } catch (error) {
     res.status(500).json({ message: "Failed to update purchase order status" });
   }

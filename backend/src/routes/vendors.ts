@@ -1,13 +1,7 @@
 import { Router } from "express";
+import { mockVendors, logActivity, createApproval } from "../mockDb";
 
 const router = Router();
-
-// In-memory mock array since DB is down
-let mockVendors = [
-  { id: "VND-101", vendorName: "Acme Corp", category: "IT Hardware", gstNumber: "22AAAAA0000A1Z5", status: "APPROVED", rating: 4.8, createdAt: new Date().toISOString() },
-  { id: "VND-102", vendorName: "Global Logistics Inc", category: "Logistics", gstNumber: "33BBBBB1111B2Z6", status: "PENDING", rating: 0, createdAt: new Date().toISOString() },
-  { id: "VND-103", vendorName: "Apex Supplies Ltd", category: "Office Supplies", gstNumber: "44CCCCC2222C3Z7", status: "APPROVED", rating: 4.2, createdAt: new Date().toISOString() },
-];
 
 // GET /api/vendors
 router.get("/", async (req, res) => {
@@ -52,6 +46,10 @@ router.post("/", async (req, res) => {
     };
     
     mockVendors.push(newVendor);
+    
+    logActivity(`Registered Vendor: ${vendorName}`, "Vendor", newVendor.id);
+    createApproval("Vendor Registration", newVendor.id, vendorName);
+    
     res.status(201).json(newVendor);
   } catch (error) {
     res.status(500).json({ message: "Failed to create vendor" });
